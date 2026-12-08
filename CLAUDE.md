@@ -11,12 +11,11 @@ Guidance for Claude Code (and humans) when working in this repository.
 - **Language**: Python 3
 - **Framework**: Flask 2.3+
 - **ORM**: Flask-SQLAlchemy 3.1+ (SQLite for dev, PostgreSQL/MySQL ready via `DATABASE_URL`)
-- **Auth**: Flask-Login (sessions) + `werkzeug.security` password hashes (scrypt by default on modern Werkzeug; `pbkdf2` as the other supported method — `bcrypt` is listed in `requirements.txt` but is not used anywhere in the code)
+- **Auth**: Flask-Login (sessions) + `werkzeug.security` password hashes (scrypt by default on modern Werkzeug; `pbkdf2` as the other supported method; `bcrypt` is not a dependency)
 - **Forms / CSRF**: Flask-WTF + WTForms 3
 - **AI**: `anthropic` Python SDK (Claude Haiku for the support chatbot)
 - **Server**: Gunicorn (production)
 - **Templates**: Jinja2 + Bootstrap CSS, vanilla JS in `static/js/`
-- **Imaging**: Pillow
 
 Pinned dependencies live in `requirements.txt`.
 
