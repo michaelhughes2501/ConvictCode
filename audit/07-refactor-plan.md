@@ -12,6 +12,7 @@ Ordered, sized, dependency-aware. Each step is a landable PR of its own.
 ## Phase A — Correctness + safety (do first)
 
 ### A1. Widen `User.password_hash` to `db.String(255)` + migration
+**Status (2026-12-08):** column widened in `database.py`; no migration tool yet, so existing databases use the `ALTER TABLE` in `connectors.md`.
 - **Priority: highest.** On any non-SQLite backend, this bug hides in the schema and breaks login the day the app migrates off SQLite.
 - Effort: 30 min once Alembic is wired (A5). Until then, ship a raw SQL note in `connectors.md` documenting the required `ALTER TABLE`.
 - Test: register + login round-trip on SQLite and, if available, a Postgres CI service.

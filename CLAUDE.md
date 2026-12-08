@@ -11,6 +11,7 @@ Guidance for Claude Code (and humans) when working in this repository.
 - **Language**: Python 3
 - **Framework**: Flask 2.3+
 - **ORM**: Flask-SQLAlchemy 3.1+ (SQLite for dev, PostgreSQL/MySQL ready via `DATABASE_URL`)
+- **Auth**: Flask-Login (sessions) + `werkzeug.security` password hashes (scrypt by default on modern Werkzeug; `pbkdf2` as the other supported method; `bcrypt` is not a dependency)
 - **Auth**: Flask-Login (sessions) + `werkzeug.security` password hashes (scrypt by default on modern Werkzeug; `pbkdf2` as the other supported method)
 - **Forms / CSRF**: Flask-WTF + WTForms 3
 - **AI**: `anthropic` Python SDK (Claude Haiku for the support chatbot)
@@ -117,6 +118,7 @@ All models in `database.py` (SQLAlchemy declarative). Tables are auto-created on
 
 - Replace `dev-secret-key-change-in-production` for any non-local environment.
 - Paginate `/messages`, `/matches`, and search results once the user base grows.
+- Add `Flask-Migrate` / Alembic before deploying to Postgres; `db.create_all()` cannot alter existing columns (e.g. a database created while `User.password_hash` was `VARCHAR(128)` needs the one-off `ALTER TABLE` documented in `connectors.md`).
 - Add `Flask-Migrate` / Alembic before deploying to Postgres; `db.create_all()` cannot alter existing columns.
 
 ## Audit reports

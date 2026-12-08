@@ -225,6 +225,15 @@ class TestPasswordHashingDocumentation(unittest.TestCase):
         pattern = re.compile(r"def check_password.*?check_password_hash", re.DOTALL)
         self.assertRegex(self.db_source, pattern)
 
+    def test_password_hash_column_fits_scrypt_hashes(self):
+        """User.password_hash must be at least 255 chars wide (scrypt hashes are ~160)."""
+        match = re.search(r"password_hash\s*=\s*db\.Column\(db\.String\((\d+)\)", self.db_source)
+        self.assertIsNotNone(match, "User.password_hash column not found")
+        self.assertGreaterEqual(int(match.group(1)), 255)
+
+    def test_md_documents_password_hash_width(self):
+        self.assertIn("VARCHAR(255)", self.md_content)
+
 
 # ---------------------------------------------------------------------------
 # 4. App configuration documentation vs app.py source text
