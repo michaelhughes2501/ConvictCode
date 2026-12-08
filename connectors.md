@@ -66,6 +66,7 @@ with app.app_context():
 
 - Session loading: `load_user(user_id)` in `app.py`
 - Password hashing: `werkzeug.security` (`generate_password_hash` / `check_password_hash`)
+- `User.password_hash` is `VARCHAR(255)`: werkzeug's default scrypt hashes are ~160 characters, so a 128-character column makes `/register` fail on PostgreSQL. `db.create_all()` does not alter existing tables, so a database created before this change needs a one-off `ALTER TABLE users ALTER COLUMN password_hash TYPE VARCHAR(255);` (PostgreSQL) or `ALTER TABLE users MODIFY password_hash VARCHAR(255) NOT NULL;` (MySQL). SQLite ignores the length and needs nothing.
 - Unauthenticated users are redirected to `/login`
 - After login, the `?next=` target is only followed when `is_safe_redirect_url()` confirms it points at this host (prevents open redirects); otherwise the user lands on `/dashboard`. The `CSRFError` handler applies the same check to `Referer`.
 

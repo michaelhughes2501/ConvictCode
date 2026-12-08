@@ -13,6 +13,7 @@
 - **Fix:** Delete. `codeql.yml` covers the same three languages (`actions`, `javascript-typescript`, `python`). **Fixed in this pass.**
 
 ### B3 — `User.password_hash` is `VARCHAR(128)` — too short for scrypt
+- **Status (2026-12-08):** fixed — `database.py` now declares `db.String(255)`; the one-off `ALTER TABLE` for databases created earlier is in `connectors.md`.
 - **File:** `database.py:14`
 - **Symptom:** `password_hash = db.Column(db.String(128), nullable=False)`. Werkzeug's default hasher on 2024+ releases is scrypt, which produces hashes of ~135–170 chars. SQLite ignores the length limit so dev is fine. On **PostgreSQL** the over-length value raises `psycopg2.errors.StringDataRightTruncation` (`DataError`) at insert time, so `/register` fails outright and no account is created — the current column already breaks registration on Postgres today. On **MySQL** the behaviour depends on `sql_mode`: strict mode errors on insert (same failure as Postgres), non-strict mode silently truncates and then every `check_password_hash` call returns False against the full-length hash on login. Either way, moving the database from SQLite surfaces the bug.
 - **Fix:** Change to `db.String(255)` or `db.Text`. Requires a migration on live databases (no migration tool wired here; `db.create_all()` won't alter existing columns). **Not applied in this pass** — a column-width change to a hashed-password column is a schema change that needs a migration, not an ad-hoc code edit. Called out prominently in [07-refactor-plan.md](./07-refactor-plan.md).
