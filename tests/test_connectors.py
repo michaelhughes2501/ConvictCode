@@ -333,6 +333,21 @@ class TestAppConfigDocumentation(unittest.TestCase):
     def test_md_documents_port_default(self):
         self.assertIn("5000", self.md_content)
 
+    def test_postgres_urls_pinned_to_psycopg2(self):
+        """Bare postgresql:// URLs must be rewritten to the installed psycopg2 driver."""
+        import importlib, os, sys
+        os.environ.setdefault("DATABASE_URL", "sqlite:///:memory:")
+        app_module = sys.modules.get("app") or importlib.import_module("app")
+        self.assertEqual(app_module._database_uri("postgresql://u:p@h/db"), "postgresql+psycopg2://u:p@h/db")
+        self.assertEqual(app_module._database_uri("postgres://u:p@h/db"), "postgresql+psycopg2://u:p@h/db")
+        self.assertEqual(app_module._database_uri("sqlite:///x.db"), "sqlite:///x.db")
+        self.assertIn("_database_uri", self.md_content)
+
+    def test_password_hash_column_fits_scrypt(self):
+        """users.password_hash must hold werkzeug scrypt hashes (~162 chars)."""
+        from database import User
+        self.assertGreaterEqual(User.__table__.c.password_hash.type.length, 255)
+
     def test_md_code_snippet_matches_actual_uri_config(self):
         """The Python code block in connectors.md must match what is in app.py."""
         snippet = "app.config['SQLALCHEMY_DATABASE_URI'] = os.getenv('DATABASE_URL', 'sqlite:///felon_dating.db')"

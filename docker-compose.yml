@@ -1,0 +1,35 @@
+# SecondChance Connect (ConvictCode): Postgres + gunicorn on http://localhost:5000.
+#   SECRET_KEY=$(openssl rand -hex 32) docker compose up --build
+#   docker compose down -v        # stop and delete the database volume
+# Tables are created on startup (db.create_all); see connectors.md.
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: app
+      POSTGRES_PASSWORD: app
+      POSTGRES_DB: convictcode
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U app -d convictcode"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  web:
+    build: .
+    ports:
+      - "5000:5000"
+    environment:
+      DATABASE_URL: postgresql://app:app@db:5432/convictcode
+      SECRET_KEY: ${SECRET_KEY:-dev-secret-key-change-in-production}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  db-data:

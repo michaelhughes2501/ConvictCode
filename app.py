@@ -13,6 +13,8 @@ from flask_login import (
 )
 from flask_wtf import FlaskForm
 from flask_wtf.csrf import CSRFError, CSRFProtect
+from flask_limiter import Limiter
+from flask_limiter.util import get_remote_address
 from wtforms import (
     IntegerField,
     PasswordField,
@@ -36,7 +38,20 @@ load_dotenv()
 
 app = Flask(__name__)
 app.config['SECRET_KEY'] = os.getenv('SECRET_KEY', 'dev-secret-key-change-in-production')
+def _database_uri(url):
+    """Pin Postgres URLs to the installed psycopg2 driver.
+
+    SQLAlchemy 2.1 maps a bare ``postgresql://`` URL to psycopg 3, which is not
+    installed, and rejects the ``postgres://`` form some hosts hand out.
+    """
+    for prefix in ('postgres://', 'postgresql://'):
+        if url.startswith(prefix):
+            return 'postgresql+psycopg2://' + url[len(prefix):]
+    return url
+
+
 app.config['SQLALCHEMY_DATABASE_URI'] = os.getenv('DATABASE_URL', 'sqlite:///felon_dating.db')
+app.config['SQLALCHEMY_DATABASE_URI'] = _database_uri(app.config['SQLALCHEMY_DATABASE_URI'])
 app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
 # Neon (and other serverless Postgres) can close idle pooled connections when
 # the compute scales to zero; pre-ping avoids a 500 on the first request after idle.
@@ -44,6 +59,16 @@ app.config['SQLALCHEMY_ENGINE_OPTIONS'] = {'pool_pre_ping': True}
 
 db.init_app(app)
 csrf = CSRFProtect(app)
+
+# Rate limiting (same setup as ConvictCode-main). In-memory storage is per
+# gunicorn worker; set RATELIMIT_STORAGE_URI (e.g. redis://...) to share it.
+limiter = Limiter(
+    key_func=get_remote_address,
+    app=app,
+    storage_uri=os.getenv('RATELIMIT_STORAGE_URI', 'memory://'),
+    headers_enabled=True,
+    strategy='fixed-window',
+)
 
 login_manager = LoginManager()
 login_manager.init_app(app)
@@ -139,6 +164,7 @@ def index():
     return render_template('index.html')
 
 @app.route('/register', methods=['GET', 'POST'])
+@limiter.limit("10 per hour", methods=['POST'])
 def register():
     if current_user.is_authenticated:
         return redirect(url_for('dashboard'))
@@ -159,6 +185,7 @@ def register():
     return render_template('register.html', form=form)
 
 @app.route('/login', methods=['GET', 'POST'])
+@limiter.limit("10 per minute;50 per hour", methods=['POST'])
 def login():
     if current_user.is_authenticated:
         return redirect(url_for('dashboard'))
@@ -370,6 +397,7 @@ def logout():
 # API routes
 
 @app.route('/api/chat', methods=['POST'])
+@limiter.limit("20 per minute;200 per day", methods=['POST'])
 @login_required
 @csrf.exempt
 def chat():
@@ -437,6 +465,17 @@ def resources_api():
         results = [r for r in results if r['category'].lower() == category]
     return jsonify(results)
 
+@app.errorhandler(429)
+def handle_rate_limited(e):
+    message = 'Too many requests. Please wait a moment and try again.'
+    if request.path.startswith('/api/') or request.is_json:
+        return jsonify({'error': message}), 429
+    flash(message, 'warning')
+    # A blocked POST goes back to the same form (its GET is never limited).
+    if request.method == 'POST':
+        return redirect(request.path)
+    return redirect(url_for('index'))
+
 @app.errorhandler(CSRFError)
 def handle_csrf_error(e):
     flash('Security token expired. Please try again.', 'danger')
@@ -447,8 +486,24 @@ def handle_csrf_error(e):
 def inject_current_year():
     return {'current_year': datetime.now().year}
 
+def _widen_password_hash():
+    """create_all() never alters existing tables, so databases created before
+    password_hash became VARCHAR(255) still reject every new signup. Widening a
+    varchar is metadata-only in Postgres and this runs only when needed."""
+    if db.engine.dialect.name != 'postgresql':
+        return
+    with db.engine.begin() as conn:
+        length = conn.execute(db.text(
+            "SELECT character_maximum_length FROM information_schema.columns "
+            "WHERE table_name = 'users' AND column_name = 'password_hash'"
+        )).scalar()
+        if length is not None and length < 255:
+            conn.execute(db.text('ALTER TABLE users ALTER COLUMN password_hash TYPE VARCHAR(255)'))
+
+
 with app.app_context():
     db.create_all()
+    _widen_password_hash()
 
 if __name__ == '__main__':
     host = os.getenv('HOST', '0.0.0.0')
