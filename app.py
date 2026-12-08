@@ -4,6 +4,8 @@ from urllib.parse import urljoin, urlparse
 
 from dotenv import load_dotenv
 from flask import Flask, flash, jsonify, redirect, render_template, request, url_for
+from flask_limiter import Limiter
+from flask_limiter.util import get_remote_address
 from flask_login import (
     LoginManager,
     current_user,
@@ -13,8 +15,6 @@ from flask_login import (
 )
 from flask_wtf import FlaskForm
 from flask_wtf.csrf import CSRFError, CSRFProtect
-from flask_limiter import Limiter
-from flask_limiter.util import get_remote_address
 from wtforms import (
     IntegerField,
     PasswordField,
