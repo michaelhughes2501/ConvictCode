@@ -335,7 +335,9 @@ class TestAppConfigDocumentation(unittest.TestCase):
 
     def test_postgres_urls_pinned_to_psycopg2(self):
         """Bare postgresql:// URLs must be rewritten to the installed psycopg2 driver."""
-        import importlib, os, sys
+        import importlib
+        import os
+        import sys
         os.environ.setdefault("DATABASE_URL", "sqlite:///:memory:")
         app_module = sys.modules.get("app") or importlib.import_module("app")
         self.assertEqual(app_module._database_uri("postgresql://u:p@h/db"), "postgresql+psycopg2://u:p@h/db")
