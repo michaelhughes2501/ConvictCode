@@ -34,6 +34,15 @@ app.config['SQLALCHEMY_ENGINE_OPTIONS'] = {'pool_pre_ping': True}
 db.init_app(app)
 ```
 
+`_database_uri()` then rewrites `postgres://` and `postgresql://` URLs to `postgresql+psycopg2://`.
+SQLAlchemy 2.1 maps a bare `postgresql://` URL to psycopg 3, which isn't installed, so without
+this the app can't start on Postgres.
+
+On startup `db.create_all()` creates missing tables, then `_widen_password_hash()` widens
+`users.password_hash` to `VARCHAR(255)` on Postgres databases created when it was 128 characters
+(werkzeug scrypt hashes are ~162, so every signup failed). `create_all()` never alters existing
+columns, so any other column change needs a manual `ALTER TABLE` or a migration tool.
+
 `pool_pre_ping` checks each pooled connection before use so a Neon compute that scaled to zero and closed the connection doesn't surface as a 500 on the next request.
 
 ### Models

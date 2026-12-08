@@ -11,12 +11,12 @@ Guidance for Claude Code (and humans) when working in this repository.
 - **Language**: Python 3
 - **Framework**: Flask 2.3+
 - **ORM**: Flask-SQLAlchemy 3.1+ (SQLite for dev, PostgreSQL/MySQL ready via `DATABASE_URL`)
-- **Auth**: Flask-Login (sessions) + `werkzeug.security` password hashes (scrypt by default on modern Werkzeug; `pbkdf2` as the other supported method — `bcrypt` is listed in `requirements.txt` but is not used anywhere in the code)
+- **Auth**: Flask-Login (sessions) + `werkzeug.security` password hashes (scrypt by default on modern Werkzeug; `pbkdf2` as the other supported method)
 - **Forms / CSRF**: Flask-WTF + WTForms 3
 - **AI**: `anthropic` Python SDK (Claude Haiku for the support chatbot)
 - **Server**: Gunicorn (production)
 - **Templates**: Jinja2 + Bootstrap CSS, vanilla JS in `static/js/`
-- **Imaging**: Pillow
+- **Rate limiting**: Flask-Limiter (login, register, `/api/chat`)
 
 Pinned dependencies live in `requirements.txt`.
 
@@ -55,6 +55,9 @@ python -m unittest tests.test_connectors
 
 # Production
 gunicorn -w 4 -b 0.0.0.0:5000 app:app
+
+# Docker (Postgres + gunicorn on http://localhost:5000)
+SECRET_KEY=$(openssl rand -hex 32) docker compose up --build
 ```
 
 ## Environment
@@ -114,7 +117,6 @@ All models in `database.py` (SQLAlchemy declarative). Tables are auto-created on
 
 - Replace `dev-secret-key-change-in-production` for any non-local environment.
 - Paginate `/messages`, `/matches`, and search results once the user base grows.
-- Widen `User.password_hash` from `VARCHAR(128)` to `VARCHAR(255)` / `TEXT` — werkzeug's scrypt hashes exceed 128 chars on non-SQLite backends. See `audit/02-bug-hunt.md` (B3).
 - Add `Flask-Migrate` / Alembic before deploying to Postgres; `db.create_all()` cannot alter existing columns.
 
 ## Audit reports
