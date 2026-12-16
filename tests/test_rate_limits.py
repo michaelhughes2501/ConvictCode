@@ -5,8 +5,8 @@ import unittest
 os.environ.setdefault("DATABASE_URL", "sqlite:///:memory:")
 os.environ.pop("ANTHROPIC_API_KEY", None)
 
-from app import app, db, limiter  # noqa: E402
-from database import User  # noqa: E402
+from app import app, db, limiter
+from database import User
 
 
 class RateLimitTests(unittest.TestCase):
